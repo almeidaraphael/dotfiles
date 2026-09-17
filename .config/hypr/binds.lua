@@ -27,6 +27,14 @@ hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ to
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && quickshell ipc call osd handle volume-down"))
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && quickshell ipc call osd handle volume-up"))
 
+-- Brightness control (DDC/CI via ddcutil, persists to quickshell's config.json)
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/brightness.sh up"))
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/brightness.sh down"))
+-- This keyboard has no XF86MonBrightness keys, so mirror them onto the
+-- function row the way a laptop would.
+hl.bind(mainMod .. " + F2", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/brightness.sh down"))
+hl.bind(mainMod .. " + F3", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/brightness.sh up"))
+
 -- Media control
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"))
 hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"))

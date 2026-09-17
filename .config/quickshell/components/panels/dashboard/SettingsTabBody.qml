@@ -101,6 +101,46 @@ Item {
             }
         }
 
+        // --- Brightness (Display tab) ---------------------------------------
+        // ddcutil setvcp takes 200-500ms per panel, so a slider drag would
+        // otherwise queue dozens of stale writes and leave the monitors
+        // seconds behind the handle. Coalesce to one in-flight call at a time
+        // and only keep the most recent pending value.
+        readonly property string brightnessScript:
+            ConfigService.homeDir.toString().replace(/^file:\/\//, "") + "/.config/hypr/scripts/brightness.sh"
+        property int  _pendingBrightness: -1
+        property bool _brightnessInFlight: false
+
+        property var _brightnessProc: Process {
+            onExited: {
+                setRoot._brightnessInFlight = false
+                setRoot._flushBrightness()
+            }
+        }
+        property var _brightnessTimer: Timer {
+            interval: 150
+            onTriggered: setRoot._flushBrightness()
+        }
+
+        function applyBrightness(value) {
+            _pendingBrightness = Math.round(value)
+            _brightnessTimer.restart()
+        }
+        function _flushBrightness() {
+            if (_brightnessInFlight || _pendingBrightness < 0) return
+            var value = _pendingBrightness
+            _pendingBrightness = -1
+            _brightnessInFlight = true
+            // `dim` applies without persisting — the slider writes config.json
+            // itself once the drag ends, so we don't thrash the file per frame.
+            _brightnessProc.command = [setRoot.brightnessScript, "dim", String(value)]
+            _brightnessProc.running = true
+        }
+        function commitBrightness(value) {
+            ConfigService.brightness = Math.round(value)
+            ConfigService.save()
+        }
+
         property var sinks: []
         property var sources: []
         property string defaultSink: ""
@@ -416,6 +456,84 @@ Item {
                         Behavior on opacity {
                             enabled: !ConfigService.reduceMotion
                             NumberAnimation { duration: Tokens.durationNormal }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Tokens.spaceMd
+
+                            Text {
+                                text: "󰃠"
+                                font.family: ThemeManager.active.fontMono
+                                font.pixelSize: Tokens.textLg
+                                color: ThemeManager.active.subtext
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text { text: "Brightness"; font.family: ThemeManager.active.fontUi; font.pixelSize: Tokens.textMd; font.bold: true; color: ThemeManager.active.text }
+                                Text { text: "All DDC/CI monitors"; font.family: ThemeManager.active.fontUi; font.pixelSize: Tokens.textSm; color: ThemeManager.active.subtext }
+                            }
+
+                            Slider {
+                                id: brightnessSlider
+                                Layout.preferredWidth: 160
+                                Layout.alignment: Qt.AlignVCenter
+                                from: 0
+                                to: 100
+                                stepSize: 1
+                                value: ConfigService.brightness
+                                activeFocusOnTab: true
+                                onMoved: setRoot.applyBrightness(value)
+                                // Persist on release rather than per-frame, so
+                                // one drag writes config.json once.
+                                onPressedChanged: if (!pressed) setRoot.commitBrightness(value)
+
+                                background: Rectangle {
+                                    x: brightnessSlider.leftPadding
+                                    y: brightnessSlider.topPadding + brightnessSlider.availableHeight / 2 - height / 2
+                                    // implicit*, not just width/height: a Slider
+                                    // derives its own implicit size from these
+                                    // delegates, and a Rectangle sized only by
+                                    // width/height reports implicitHeight 0. In a
+                                    // Layout that collapses the whole control to
+                                    // zero height — the groove and handle still
+                                    // paint (nothing clips them) but there's no
+                                    // hit area, so the handle can't be dragged.
+                                    implicitWidth: 160
+                                    implicitHeight: 4
+                                    width: brightnessSlider.availableWidth
+                                    height: 4
+                                    radius: 2
+                                    color: ThemeManager.active.overlay
+                                    Rectangle {
+                                        width: brightnessSlider.visualPosition * parent.width
+                                        height: parent.height
+                                        radius: parent.radius
+                                        color: ThemeManager.active.accent
+                                    }
+                                }
+                                handle: Rectangle {
+                                    x: brightnessSlider.leftPadding + brightnessSlider.visualPosition * (brightnessSlider.availableWidth - width)
+                                    y: brightnessSlider.topPadding + brightnessSlider.availableHeight / 2 - height / 2
+                                    implicitWidth: 14
+                                    implicitHeight: 14
+                                    width: 14; height: 14
+                                    radius: 7
+                                    color: ThemeManager.active.accent
+                                    border.width: brightnessSlider.activeFocus ? 2 : 0
+                                    border.color: ThemeManager.active.text
+                                }
+                            }
+
+                            Text {
+                                Layout.preferredWidth: 36
+                                horizontalAlignment: Text.AlignRight
+                                text: Math.round(brightnessSlider.value) + "%"
+                                font.family: ThemeManager.active.fontMono
+                                font.pixelSize: Tokens.textSm
+                                color: ThemeManager.active.subtext
+                            }
                         }
 
                         RowLayout {
@@ -806,6 +924,12 @@ Item {
                                 background: Rectangle {
                                     x: zoomSlider.leftPadding
                                     y: zoomSlider.topPadding + zoomSlider.availableHeight / 2 - height / 2
+                                    // See the brightness slider's background for
+                                    // why implicitHeight matters here — without
+                                    // it this control collapsed to zero height
+                                    // and couldn't be dragged.
+                                    implicitWidth: 200
+                                    implicitHeight: 4
                                     width: zoomSlider.availableWidth
                                     height: 4
                                     radius: 2
@@ -820,6 +944,8 @@ Item {
                                 handle: Rectangle {
                                     x: zoomSlider.leftPadding + zoomSlider.visualPosition * (zoomSlider.availableWidth - width)
                                     y: zoomSlider.topPadding + zoomSlider.availableHeight / 2 - height / 2
+                                    implicitWidth: 14
+                                    implicitHeight: 14
                                     width: 14; height: 14
                                     radius: 7
                                     color: ThemeManager.active.accent

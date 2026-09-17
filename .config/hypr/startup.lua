@@ -8,6 +8,10 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("env QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1 quickshell -p ~/.config/quickshell")
   hl.exec_cmd("hypridle")
 
+  -- Monitors come up at whatever level they were left at in firmware, so
+  -- re-apply the saved one on login.
+  hl.exec_cmd("$HOME/.config/hypr/scripts/brightness.sh restore")
+
   -- Wallpaper daemon
   hl.exec_cmd("awww-daemon")
 end)

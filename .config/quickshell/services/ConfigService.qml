@@ -15,6 +15,10 @@ QtObject {
     property string wallpaperMode:       "random"
     property int    notificationTimeout: 3000
     property bool   reduceMotion:        false
+    // Monitor backlight level (DDC/CI, 0-100). Shared with
+    // .config/hypr/scripts/brightness.sh, which reads this file directly so
+    // idle-resume and login restores don't depend on Quickshell being up.
+    property int    brightness:          100
     property string ollamaBaseUrl:         "http://127.0.0.1:11434"
     property string searxUrl:              "http://127.0.0.1:8890"
     property string embeddingModel:        "nomic-embed-text"
@@ -50,6 +54,7 @@ QtObject {
             if (cfg.wallpaperMode !== undefined)       wallpaperMode       = cfg.wallpaperMode
             if (cfg.notificationTimeout !== undefined) notificationTimeout = cfg.notificationTimeout
             if (cfg.reduceMotion !== undefined)        reduceMotion        = cfg.reduceMotion
+            if (cfg.brightness !== undefined)          brightness          = cfg.brightness
             if (cfg.ollamaBaseUrl !== undefined)        ollamaBaseUrl        = cfg.ollamaBaseUrl
             if (cfg.searxUrl !== undefined)             searxUrl              = cfg.searxUrl
             if (cfg.embeddingModel !== undefined)       embeddingModel        = cfg.embeddingModel
@@ -70,6 +75,7 @@ QtObject {
             wallpaperMode:       wallpaperMode,
             notificationTimeout: notificationTimeout,
             reduceMotion:        reduceMotion,
+            brightness:          brightness,
             ollamaBaseUrl:        ollamaBaseUrl,
             searxUrl:             searxUrl,
             embeddingModel:       embeddingModel,

@@ -44,6 +44,7 @@ hyprshot
 hyprutils
 hyprwayland-scanner
 imagemagick
+jq
 libarchive
 libcloudproviders
 libinput-tools

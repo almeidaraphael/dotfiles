@@ -60,4 +60,21 @@ ShellRoot {
             OsdService.show(type)
         }
     }
+
+    // brightness.sh has already applied the level and written it to config.json
+    // by the time it calls this, so we only refresh the in-memory copy the
+    // Settings slider binds to, plus show the OSD. Deliberately no save() —
+    // that would race the write the script just made.
+    //
+    // Only the persisting verbs (set/up/down) call this, so the OSD doesn't
+    // flash on idle dimming, login restores, or slider drags.
+    IpcHandler {
+        target: "brightness"
+        function handle(value: string) {
+            var parsed = parseInt(value)
+            if (isNaN(parsed)) return
+            ConfigService.brightness = parsed
+            OsdService.showBrightness(parsed)
+        }
+    }
 }

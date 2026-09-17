@@ -51,6 +51,19 @@ QtObject {
         }
     }
 
+    // Brightness comes in already-known from brightness.sh's IPC notify, so
+    // unlike show() there's nothing to go query — skip the process round-trip
+    // and present immediately.
+    function showBrightness(level) {
+        root._isSource = false
+        root.muted = false
+        root.value = Math.max(0, Math.min(level / 100, 1.0))
+        root.icon  = level > 66 ? "󰃠"
+                   : level > 33 ? "󰃟" : "󰃞"
+        root.label = "Brightness"
+        root._present()
+    }
+
     function show(type) {
         root._isSource = type.indexOf("mic") === 0
         var target  = root._isSource ? "@DEFAULT_SOURCE@" : "@DEFAULT_SINK@"
