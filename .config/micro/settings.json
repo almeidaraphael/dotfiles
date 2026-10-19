@@ -1,6 +1,6 @@
 {
     "autosu": true,
-    "colorscheme": "dracula",
+    "colorscheme": "tokyonight",
     "eofnewline": false,
     "fastdirty": true,
     "ignorecase": false,

@@ -1,7 +1,7 @@
 # Dracula theme for bat
 # https://draculatheme.com
 
---theme="Dracula"
+--theme="TokyoNight"
 
 # Show line numbers, Git modifications and file header (but no grid)
 --style="numbers,changes,header"
