@@ -153,8 +153,8 @@ Row {
         return root.screen && w.monitor && w.monitor.name === root.screen.name
     }
 
-    // Union of this monitor's statically-bound workspace ids (hyprland.conf
-    // `workspace = N, monitor:X` rules — present even when empty/never
+    // Union of this monitor's statically-bound workspace ids (hypr/rules.lua
+    // `hl.workspace_rule` monitor bindings — present even when empty/never
     // visited) and any live workspace currently on this monitor (covers
     // dynamically-created workspaces with no rule). Deduped, sorted.
     property var normalWorkspaces: {

@@ -11,8 +11,9 @@ QtObject {
     property var focusedWorkspace:   Hyprland.focusedWorkspace
     property var focusedMonitor:     Hyprland.focusedMonitor
     property var clientsByWorkspace: ({})
-    // Static workspace->monitor bindings from hyprland.conf (`workspace = N,
-    // monitor:X` rules) — id string -> monitor name. Unlike Hyprland.workspaces
+    // Static workspace->monitor bindings from hypr/rules.lua
+    // (`hl.workspace_rule({ workspace = N, monitor = X })`) — id string ->
+    // monitor name. Unlike Hyprland.workspaces
     // (which only contains workspaces that currently exist/have been visited),
     // this lets the bar show a monitor's assigned-but-empty workspaces too.
     property var workspaceBindings: ({})
@@ -81,19 +82,16 @@ QtObject {
         }
     }
 
-    // Fetched once — workspace rules only change on a hyprland.conf reload,
+    // Fetched once — workspace rules only change on a Hyprland config reload,
     // not worth polling on the same 1500ms cadence as live client state.
     Component.onCompleted: _rulesProc.running = true
-
-    function dispatch(cmd) {
-        Hyprland.dispatch(cmd)
-    }
 
     // Hyprland 0.56 replaced the plain-string dispatch protocol with a
     // Lua-eval one (`hl.dsp.*` calls) — Hyprland.dispatch() from
     // Quickshell.Hyprland still sends the old string form, which 0.56
     // silently rejects. Shell out to hyprctl directly with the new syntax
-    // until Quickshell's Hyprland module catches up.
+    // until Quickshell's Hyprland module catches up; don't reintroduce a
+    // Hyprland.dispatch() wrapper here.
     property var _dispatchProc: Process {}
 
     function switchWorkspace(id) {
