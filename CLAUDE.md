@@ -42,7 +42,7 @@ Entry point is `shell.qml`, which instantiates one `Sidebar` per configured moni
 
 State is centralized in singletons registered in `qmldir` (module `Quickshell.Rice`): `ConfigService`, `ThemeManager`, `PanelManager`, and per-domain services in `services/` (`HyprlandService`, `MediaService`, `NotificationService`, `OsdService`, `SystemService`, `WallpaperService`, `WeatherService`, `ClipboardService`, `SystemHealthService`). Components read/write these singletons rather than passing props through the tree.
 
-- **`ConfigService`** loads/saves `~/.config/quickshell/config.json` synchronously (blocking `XMLHttpRequest` on load, a detached `Process` writing JSON on save). All user-facing settings (active theme, per-monitor wallpapers, clock format, weather location, etc.) live here.
+- **`ConfigService`** holds all user-facing settings (active theme, per-monitor wallpapers, clock format, weather location, etc.) in two layers: the tracked, stowed `config.default.json` (never written at runtime) and the untracked, gitignored `~/.config/quickshell/config.json` (local machine state, the only file `save()` writes). Loads are synchronous (blocking `XMLHttpRequest`), saves go through a detached `Process`. If `config.json` can't be read (e.g. Quickshell launched without `QML_XHR_ALLOW_FILE_READ=1`), saving is disabled for that run so in-memory defaults never overwrite real settings. `.config/hypr/scripts/brightness.sh` also reads/writes `brightness` in `config.json` directly.
 - **`PanelManager`** is a single `activePanel` string toggle — only one non-sidebar panel can be open at a time. Panels read `PanelManager.activePanel` to decide visibility rather than owning their own open/close state. `ConfigService.sidebarPillBottomY` / `sidebarPillRightEdge` / `sidebarVolumeRowY` are pushed by `Sidebar.qml` so popovers (PowerMenu, AudioDevicesPanel) can anchor near the triggering sidebar control instead of using hardcoded offsets.
 - **External process control (toggling panels, OSD) is via Quickshell's `IpcHandler`**, registered in `shell.qml` (targets `"toggle"` and `"osd"`). This is how Hyprland keybinds (`.config/hypr/binds.lua`) drive the shell — via `qs ipc call <target> <function> <args>`, not direct QML signals.
 
@@ -59,7 +59,14 @@ node --test .config/quickshell/components/notifications/notificationLogic.test.j
 node --test .config/quickshell/components/**/*.test.js
 ```
 
-QML files themselves (`.qml`) have no automated test coverage — verify changes by reloading Quickshell (`qs -c ~/.config/quickshell` or triggering a Quickshell reload) and observing behavior.
+QML files themselves (`.qml`) have no automated test coverage — verify changes by restarting Quickshell and observing behavior. Edits don't hot-reload here (files are stow symlinks); restart it exactly as `.config/hypr/startup.lua` launches it, env vars included:
+
+```sh
+pkill -x quickshell; QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1 setsid -f quickshell -p ~/.config/quickshell
+qs log -p ~/.config/quickshell   # check for WARN/ERROR after restart
+```
+
+A new `.qml` file also needs its stow symlink in `~/.config` (re-run stow or `ln -s` it) before restarting, or the shell fails to load with "X is not a type".
 
 ## Planning artifacts
 
