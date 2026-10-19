@@ -88,6 +88,18 @@ QtObject {
         notificationClosed(id)
     }
 
+    // Collapsed duplicates and whole app groups in the center dismiss as one.
+    function dismissMany(ids) {
+        var drop = {}
+        ids.forEach(function(id) { drop[id] = true })
+        var removed = notifications.filter(function(n) { return drop[n.id] })
+        notifications = notifications.filter(function(n) { return !drop[n.id] })
+        removed.forEach(function(n) {
+            if (n.notif) n.notif.tracked = false
+            notificationClosed(n.id)
+        })
+    }
+
     function dismissAll() {
         var removed = notifications
         notifications = []

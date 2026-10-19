@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { iconSource, splitActions, shouldAutoDismiss, actionDisplay, resolveAppIcon, resolveNotificationIcon, extractBodyImage, resolveNotificationBanner } = require('./notificationLogic.js')
+const { iconSource, splitActions, shouldAutoDismiss, actionDisplay, resolveAppIcon, resolveNotificationIcon, extractBodyImage, resolveNotificationBanner, relativeTime, extractOrigin, groupKey, groupNotifications } = require('./notificationLogic.js')
 
 test('iconSource returns empty string for empty or missing icon', () => {
     assert.equal(iconSource("", (n) => "should-not-be-called"), "")
@@ -211,4 +211,89 @@ test('resolveNotificationBanner returns empty string when there is neither a raw
         body: "Just plain text, no markup here."
     })
     assert.equal(result, "")
+})
+
+test('splitActions pulls Chrome\'s "settings" action out of the button row', () => {
+    const result = splitActions([
+        { identifier: "default", text: "" },
+        { identifier: "settings", text: "Settings" },
+        { identifier: "reply", text: "Reply" }
+    ])
+    assert.equal(result.settingsAction.identifier, "settings")
+    assert.deepEqual(result.buttonActions.map(a => a.identifier), ["reply"])
+})
+
+test('splitActions returns null settingsAction when none present', () => {
+    assert.equal(splitActions([{ identifier: "reply", text: "Reply" }]).settingsAction, null)
+})
+
+test('relativeTime buckets elapsed time into now / minutes / hours / days', () => {
+    const now = 1_000_000_000_000
+    assert.equal(relativeTime(now - 5_000, now), "now")
+    assert.equal(relativeTime(now - 5 * 60_000, now), "5m")
+    assert.equal(relativeTime(now - 2 * 3_600_000, now), "2h")
+    assert.equal(relativeTime(now - 3 * 86_400_000, now), "3d")
+})
+
+test('relativeTime clamps future timestamps to now', () => {
+    assert.equal(relativeTime(2000, 1000), "now")
+})
+
+test('extractOrigin pulls the leading Chrome origin link out of the body', () => {
+    const r = extractOrigin('<a href="https://app.slack.com/">app.slack.com</a>\n\nLuis is inviting you')
+    assert.equal(r.origin, "app.slack.com")
+    assert.equal(r.text, "Luis is inviting you")
+})
+
+test('extractOrigin leaves bodies without a leading link untouched', () => {
+    const body = 'See <a href="https://x.y/">x.y</a> for details'
+    assert.deepEqual(extractOrigin(body), { origin: "", text: body })
+    assert.deepEqual(extractOrigin(""), { origin: "", text: "" })
+    assert.deepEqual(extractOrigin(undefined), { origin: "", text: "" })
+})
+
+test('groupKey prefers desktopEntry, falls back to appName, case-insensitive', () => {
+    assert.equal(groupKey({ desktopEntry: "Firefox", appName: "Firefox Web" }), "firefox")
+    assert.equal(groupKey({ appName: "Spotify" }), "spotify")
+    assert.equal(groupKey({}), "")
+})
+
+const n = (id, appName, summary, extra) => Object.assign({ id, appName, summary, body: "", urgency: 1, seen: true }, extra)
+
+test('groupNotifications groups by app in order of most recent activity', () => {
+    const groups = groupNotifications([
+        n(5, "Chrome", "a"), n(4, "Spotify", "b"), n(3, "Chrome", "c")
+    ])
+    assert.deepEqual(groups.map(g => g.key), ["chrome", "spotify"])
+    assert.equal(groups[0].appName, "Chrome")
+    assert.equal(groups[0].total, 2)
+    assert.deepEqual(groups[0].entries.map(e => e.notification.id), [5, 3])
+})
+
+test('groupNotifications collapses consecutive duplicates within a group', () => {
+    const groups = groupNotifications([
+        n(3, "Battery", "Low", { body: "12%" }),
+        n(2, "Battery", "Low", { body: "12%" }),
+        n(1, "Battery", "Low", { body: "15%" })
+    ])
+    assert.equal(groups.length, 1)
+    assert.equal(groups[0].entries.length, 2)
+    assert.equal(groups[0].entries[0].count, 2)
+    assert.deepEqual(groups[0].entries[0].ids, [3, 2])
+    assert.equal(groups[0].entries[1].count, 1)
+    assert.equal(groups[0].total, 3)
+})
+
+test('groupNotifications flags groups holding critical or unseen notifications', () => {
+    const groups = groupNotifications([
+        n(2, "Battery", "Low", { urgency: 2 }), n(1, "Spotify", "x", { seen: false })
+    ])
+    assert.equal(groups[0].critical, true)
+    assert.equal(groups[0].unseen, false)
+    assert.equal(groups[1].critical, false)
+    assert.equal(groups[1].unseen, true)
+})
+
+test('groupNotifications handles an empty list', () => {
+    assert.deepEqual(groupNotifications([]), [])
 })

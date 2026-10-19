@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../.."
 import "../shared"
+import "notificationLogic.js" as NotifLogic
 
 // First standalone panel anchored right instead of top (see
 // .ui-craft/spec.md → Surface: Notification Center). Full-height right
@@ -16,7 +17,7 @@ PanelWindow {
     anchors { top: true; bottom: true; right: true }
     margins.top: Tokens.spaceLg
     margins.bottom: Tokens.spaceLg
-    implicitWidth: 380
+    implicitWidth: 400
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
 
@@ -31,11 +32,37 @@ PanelWindow {
         NumberAnimation { duration: Tokens.durationNormal; easing.type: Tokens.easeOut }
     }
 
-    onVisibleChanged: {
-        if (visible) {
-            list.forceActiveFocus()
-            NotificationService.markAllSeen()
-        }
+    // Seen is marked on close, not open - otherwise the unread badges are
+    // cleared before the panel has finished sliding in and never show.
+    onShouldBeActiveChanged: {
+        if (shouldBeActive) root.now = Date.now()
+        else NotificationService.markAllSeen()
+    }
+
+    onVisibleChanged: if (visible) list.forceActiveFocus()
+
+    property real now: Date.now()
+    Timer {
+        interval: 30000
+        repeat: true
+        running: root.visible
+        onTriggered: root.now = Date.now()
+    }
+
+    readonly property var groups: NotifLogic.groupNotifications(NotificationService.notifications)
+
+    // Expanded app groups by key; replaced wholesale so bindings re-evaluate.
+    property var expanded: ({})
+    function toggleGroup(key) {
+        var e = Object.assign({}, expanded)
+        e[key] = !e[key]
+        expanded = e
+    }
+
+    function _allIds(group) {
+        var ids = []
+        group.entries.forEach(function(e) { ids = ids.concat(e.ids) })
+        return ids
     }
 
     GlassPanel {
@@ -46,7 +73,7 @@ PanelWindow {
 
         ColumnLayout {
             anchors { fill: parent; margins: Tokens.spaceLg }
-            spacing: Tokens.spaceSm
+            spacing: Tokens.spaceMd
 
             PanelHeader {
                 title: "Notifications"
@@ -60,105 +87,206 @@ PanelWindow {
                 DndButton {}
 
                 Text {
-                    visible: NotificationService.doNotDisturb
-                    text: "DND active — muted"
+                    text: NotificationService.doNotDisturb ? "Do not disturb · on" : "Do not disturb"
                     font.family: ThemeManager.active.fontUi
-                    font.pixelSize: Tokens.textXs
-                    color: ThemeManager.active.subtext
+                    font.pixelSize: Tokens.textSm
+                    color: NotificationService.doNotDisturb ? ThemeManager.active.text : ThemeManager.active.subtext
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: NotificationService.doNotDisturb = !NotificationService.doNotDisturb
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Text {
+                    id: clearAll
+                    visible: NotificationService.notifications.length > 0
+                    text: "Clear all"
+                    activeFocusOnTab: true
+                    font.family: ThemeManager.active.fontUi
+                    font.pixelSize: Tokens.textSm
+                    font.underline: clearAll.activeFocus
+                    color: _clearMouse.containsMouse || clearAll.activeFocus
+                        ? ThemeManager.active.text : ThemeManager.active.subtext
+                    Keys.onReturnPressed: NotificationService.dismissAll()
+                    Keys.onSpacePressed:  NotificationService.dismissAll()
+                    MouseArea {
+                        id: _clearMouse
+                        anchors { fill: parent; margins: -4 }
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: NotificationService.dismissAll()
+                    }
                 }
             }
 
-            Rectangle { Layout.fillWidth: true; height: 1; color: ThemeManager.active.border; opacity: 0.4 }
-
-            Text {
+            Column {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: NotificationService.notifications.length === 0
-                text: "No notifications"
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                font.family: ThemeManager.active.fontUi
-                font.pixelSize: Tokens.textMd
-                color: ThemeManager.active.subtext
+                visible: root.groups.length === 0
+                topPadding: parent.height * 0.3
+                spacing: Tokens.spaceSm
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "󰂚"
+                    font.family: ThemeManager.active.fontMono
+                    font.pixelSize: Tokens.text4xl * 1.5
+                    color: ThemeManager.active.subtext
+                    opacity: 0.5
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "All caught up"
+                    font.family: ThemeManager.active.fontUi
+                    font.pixelSize: Tokens.textMd
+                    color: ThemeManager.active.subtext
+                }
             }
 
             ListView {
                 id: list
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: NotificationService.notifications.length > 0
+                visible: root.groups.length > 0
                 clip: true
-                spacing: Tokens.spaceSm
-                model: NotificationService.notifications
+                spacing: Tokens.spaceLg
+                model: root.groups
                 focus: true
+                boundsBehavior: Flickable.StopAtBounds
 
-                delegate: GlassCard {
-                    id: item
+                delegate: ColumnLayout {
+                    id: group
                     required property var modelData
-                    required property int index
+
+                    readonly property bool _multi: modelData.entries.length > 1
+                    readonly property bool _open: root.expanded[modelData.key] === true
+                    readonly property var _visibleEntries: _open ? modelData.entries : modelData.entries.slice(0, 1)
 
                     width: ListView.view.width
-                    height: content.implicitHeight + Tokens.space2xl
+                    spacing: Tokens.spaceSm
 
-                    // Unread accent dot, not a colored border (anti-slop:
-                    // thick colored left/top borders on cards are a named
-                    // violation) — fades once the panel marks it seen.
-                    Rectangle {
-                        visible: !item.modelData.seen
-                        width: 8; height: 8; radius: 4
-                        anchors { left: parent.left; top: parent.top; margins: Tokens.spaceSm }
-                        color: ThemeManager.active.accent
-                        Behavior on opacity { enabled: !ConfigService.reduceMotion; NumberAnimation { duration: Tokens.durationFast } }
+                    // App header only when there's something to group - a
+                    // lone notification already names its app in the meta line.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Tokens.spaceXs
+                        visible: group._multi
+                        spacing: Tokens.spaceSm
+
+                        Text {
+                            text: group.modelData.appName || "Other"
+                            font.family: ThemeManager.active.fontUi
+                            font.pixelSize: Tokens.textSm
+                            font.bold: true
+                            color: ThemeManager.active.text
+                        }
+                        Text {
+                            text: group.modelData.total
+                            font.family: ThemeManager.active.fontUi
+                            font.pixelSize: Tokens.textXs
+                            font.features: { "tnum": 1 }
+                            color: ThemeManager.active.subtext
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        Text {
+                            text: group._open ? "Show less" : "Show all"
+                            font.family: ThemeManager.active.fontUi
+                            font.pixelSize: Tokens.textXs
+                            color: _toggleMouse.containsMouse ? ThemeManager.active.text : ThemeManager.active.subtext
+                            MouseArea {
+                                id: _toggleMouse
+                                anchors { fill: parent; margins: -4 }
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.toggleGroup(group.modelData.key)
+                            }
+                        }
+                        Text {
+                            text: "󰅖"
+                            font.family: ThemeManager.active.fontMono
+                            font.pixelSize: Tokens.textSm
+                            color: _groupClearMouse.containsMouse ? ThemeManager.active.text : ThemeManager.active.subtext
+                            MouseArea {
+                                id: _groupClearMouse
+                                anchors { fill: parent; margins: -4 }
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: NotificationService.dismissMany(root._allIds(group.modelData))
+                            }
+                        }
                     }
 
-                    NotificationContent {
-                        id: content
-                        anchors { left: parent.left; right: dismissBtn.left; top: parent.top; margins: Tokens.spaceMd }
-                        notification: item.modelData
-                    }
+                    Repeater {
+                        model: group._visibleEntries
 
-                    Text {
-                        anchors { right: parent.right; top: parent.top; margins: Tokens.spaceSm }
-                        text: _relTime(item.modelData.timestamp)
-                        font.family: ThemeManager.active.fontMono
-                        font.pixelSize: Tokens.textXs
-                        color: ThemeManager.active.subtext
-                    }
+                        delegate: Item {
+                            id: entry
+                            required property var modelData
+                            required property int index
 
-                    Text {
-                        id: dismissBtn
-                        anchors { right: parent.right; bottom: parent.bottom; margins: Tokens.spaceSm }
-                        text: "×"
-                        font.pixelSize: Tokens.textLg
-                        color: ThemeManager.active.subtext
-                        MouseArea {
-                            anchors.margins: -8
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: NotificationService.dismiss(item.modelData.id)
+                            // Collapsed groups peek as a stack: sheets behind
+                            // the top card hint at what "Show all" reveals.
+                            readonly property int _stack: (!group._open && group._multi)
+                                ? Math.min(2, group.modelData.entries.length - 1) : 0
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: card.height + _stack * 5
+
+                            Repeater {
+                                model: entry._stack
+                                // Clipped to the strip below the card - the
+                                // card is translucent, so any overlap would
+                                // show through as a band.
+                                delegate: Item {
+                                    required property int index
+                                    readonly property int depth: index + 1
+                                    x: depth * 8
+                                    y: card.height
+                                    width: entry.width - depth * 16
+                                    height: depth * 5
+                                    clip: true
+                                    opacity: 0.7 - depth * 0.2
+
+                                    Rectangle {
+                                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                        height: Tokens.radiusLg * 2
+                                        radius: Tokens.radiusLg
+                                        color: card._surface
+                                        border.width: 1
+                                        border.color: card.border.color
+                                    }
+                                }
+                            }
+
+                            NotificationCard {
+                                id: card
+                                width: parent.width
+                                height: implicitHeight
+                                notification: entry.modelData.notification
+                                count: entry.modelData.count
+                                timeText: NotifLogic.relativeTime(entry.modelData.notification.timestamp.getTime(), root.now)
+                                bodyLines: 3
+                                showUnseen: true
+
+                                onActivated: {
+                                    if (card._split.defaultAction) {
+                                        card._split.defaultAction.invoke()
+                                        PanelManager.close()
+                                    } else if (group._multi && !group._open) {
+                                        root.toggleGroup(group.modelData.key)
+                                    }
+                                }
+                                onDismissRequested: NotificationService.dismissMany(entry.modelData.ids)
+                            }
                         }
                     }
                 }
             }
-
-            GlassButton {
-                Layout.fillWidth: true
-                height: 32
-                visible: NotificationService.notifications.length > 0
-                activeFocusOnTab: true
-                Text { anchors.centerIn: parent; text: "Clear all"; font.family: ThemeManager.active.fontUi; font.pixelSize: Tokens.textSm; color: ThemeManager.active.text }
-                MouseArea { anchors.fill: parent; onClicked: NotificationService.dismissAll() }
-                Keys.onReturnPressed: NotificationService.dismissAll()
-                Keys.onSpacePressed:  NotificationService.dismissAll()
-            }
         }
-    }
-
-    function _relTime(ts) {
-        var secs = Math.max(0, (Date.now() - ts.getTime()) / 1000)
-        if (secs < 60) return "now"
-        if (secs < 3600) return Math.floor(secs / 60) + "m ago"
-        if (secs < 86400) return Math.floor(secs / 3600) + "h ago"
-        return Math.floor(secs / 86400) + "d ago"
     }
 }

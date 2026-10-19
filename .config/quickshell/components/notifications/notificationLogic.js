@@ -4,18 +4,23 @@ function iconSource(icon, resolveThemeIcon) {
     return resolveThemeIcon(icon)
 }
 
+// Chrome attaches a "settings" action to every web notification - pulled out
+// of the button row so it doesn't repeat as a full button on each card.
 function splitActions(actions) {
     var defaultAction = null
+    var settingsAction = null
     var buttonActions = []
     for (var i = 0; i < actions.length; i++) {
         var a = actions[i]
         if (a.identifier === "default") {
             defaultAction = a
+        } else if (a.identifier === "settings") {
+            settingsAction = a
         } else {
             buttonActions.push(a)
         }
     }
-    return { defaultAction: defaultAction, buttonActions: buttonActions }
+    return { defaultAction: defaultAction, settingsAction: settingsAction, buttonActions: buttonActions }
 }
 
 function shouldAutoDismiss(urgency, expireTimeout) {
@@ -84,6 +89,57 @@ function resolveNotificationBanner(notification) {
     return extractBodyImage(notification.body || "").image
 }
 
+function relativeTime(tsMs, nowMs) {
+    var secs = Math.max(0, (nowMs - tsMs) / 1000)
+    if (secs < 60) return "now"
+    if (secs < 3600) return Math.floor(secs / 60) + "m"
+    if (secs < 86400) return Math.floor(secs / 3600) + "h"
+    return Math.floor(secs / 86400) + "d"
+}
+
+// Chrome prefixes every web notification body with a link to the sending
+// origin ('<a href="https://app.slack.com/">app.slack.com</a>\n\n...'). Lifted
+// out so the origin can sit in the meta line instead of as a link in the body.
+function extractOrigin(body) {
+    if (!body) return { origin: "", text: "" }
+    var match = body.match(/^\s*<a\b[^>]*>([^<]+)<\/a>\s*/i)
+    if (!match) return { origin: "", text: body }
+    return { origin: match[1].trim(), text: body.slice(match[0].length) }
+}
+
+function groupKey(notification) {
+    return (notification.desktopEntry || notification.appName || "").toLowerCase()
+}
+
+// notifications arrive newest-first; groups keep that order (most recently
+// active app first) and consecutive identical summary+body collapse into one
+// entry carrying every id, so dismissing the entry dismisses all copies.
+function groupNotifications(notifications) {
+    var groups = []
+    var byKey = {}
+    for (var i = 0; i < notifications.length; i++) {
+        var n = notifications[i]
+        var key = groupKey(n)
+        var g = byKey[key]
+        if (!g) {
+            g = { key: key, appName: n.appName || "", entries: [], total: 0, critical: false, unseen: false }
+            byKey[key] = g
+            groups.push(g)
+        }
+        var last = g.entries[g.entries.length - 1]
+        if (last && last.notification.summary === n.summary && last.notification.body === n.body) {
+            last.ids.push(n.id)
+            last.count++
+        } else {
+            g.entries.push({ notification: n, ids: [n.id], count: 1 })
+        }
+        g.total++
+        if (n.urgency === 2) g.critical = true
+        if (!n.seen) g.unseen = true
+    }
+    return groups
+}
+
 if (typeof module !== "undefined") module.exports = {
     iconSource: iconSource,
     splitActions: splitActions,
@@ -92,5 +148,9 @@ if (typeof module !== "undefined") module.exports = {
     resolveAppIcon: resolveAppIcon,
     resolveNotificationIcon: resolveNotificationIcon,
     extractBodyImage: extractBodyImage,
-    resolveNotificationBanner: resolveNotificationBanner
+    resolveNotificationBanner: resolveNotificationBanner,
+    relativeTime: relativeTime,
+    extractOrigin: extractOrigin,
+    groupKey: groupKey,
+    groupNotifications: groupNotifications
 }
