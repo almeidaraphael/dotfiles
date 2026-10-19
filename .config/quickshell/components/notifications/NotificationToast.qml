@@ -23,13 +23,16 @@ PanelWindow {
     color: "transparent"
 
     implicitWidth: cardWidth
-    implicitHeight: toastModel.count > 0 ? Math.max(1, toastColumn.implicitHeight) : 1
+    implicitHeight: toasts.length > 0 ? Math.max(1, toastColumn.implicitHeight) : 1
 
-    ListModel { id: toastModel }
+    // Plain JS array, not a ListModel: ListModel flattens entries to
+    // QVariantMaps, and reading back the live Notification QObject inside
+    // them segfaults Qt (fromQVariantMap) when a toast closes.
+    property var toasts: []
 
     function _indexOf(id) {
-        for (var i = 0; i < toastModel.count; i++)
-            if (toastModel.get(i).modelData.id === id) return i
+        for (var i = 0; i < toasts.length; i++)
+            if (toasts[i].id === id) return i
         return -1
     }
 
@@ -40,12 +43,12 @@ PanelWindow {
         if (i < 0) return
         var slot = toastRepeater.itemAt(i)
         if (slot) slot.dismiss()
-        else toastModel.remove(i)
+        else toasts = toasts.filter(function(_, j) { return j !== i })
     }
 
     function _remove(id) {
         var i = _indexOf(id)
-        if (i >= 0) toastModel.remove(i)
+        if (i >= 0) toasts = toasts.filter(function(_, j) { return j !== i })
     }
 
     Column {
@@ -55,7 +58,7 @@ PanelWindow {
 
         Repeater {
             id: toastRepeater
-            model: toastModel
+            model: toastRoot.toasts
 
             // Newest first; only the top maxVisible are shown and counting
             // down - the rest wait, summarised by the "+N" pill below.
@@ -134,7 +137,7 @@ PanelWindow {
         }
 
         Item {
-            visible: toastModel.count > toastRoot.maxVisible
+            visible: toastRoot.toasts.length > toastRoot.maxVisible
             width: toastRoot.cardWidth
             height: visible ? 28 : 0
 
@@ -153,7 +156,7 @@ PanelWindow {
                 Text {
                     id: _moreText
                     anchors.centerIn: parent
-                    text: "+" + (toastModel.count - toastRoot.maxVisible) + " more"
+                    text: "+" + (toastRoot.toasts.length - toastRoot.maxVisible) + " more"
                     font.family: ThemeManager.active.fontUi
                     font.pixelSize: Tokens.textXs
                     font.features: { "tnum": 1 }
@@ -174,7 +177,7 @@ PanelWindow {
         function onNotificationAdded(n) {
             if (!NotificationService.doNotDisturb
                     && PanelManager.activePanel !== "notificationCenter")
-                toastModel.insert(0, { modelData: n })
+                toastRoot.toasts = [n].concat(toastRoot.toasts)
         }
         function onNotificationClosed(id) {
             toastRoot.closeToast(id)
@@ -186,7 +189,7 @@ PanelWindow {
     Connections {
         target: PanelManager
         function onActivePanelChanged() {
-            if (PanelManager.activePanel === "notificationCenter") toastModel.clear()
+            if (PanelManager.activePanel === "notificationCenter") toastRoot.toasts = []
         }
     }
 }
