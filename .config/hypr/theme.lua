@@ -1,4 +1,10 @@
-local theme = require("active-theme")
+-- active-theme.lua is generated (untracked) by scripts/theme-apply.sh; fall
+-- back to a bundled theme so a fresh install, where it doesn't exist yet,
+-- still gets a valid config instead of a startup error.
+local ok, theme = pcall(require, "active-theme")
+if not ok then
+  theme = require("themes.dracula")
+end
 
 -- gaps/rounding/animations here are hand-synced with
 -- .config/quickshell/Tokens.qml (spacing/radius/motion) — no shared runtime

@@ -60,6 +60,13 @@ stow --no-folding -t "$HOME" \
 echo "==> Symlinking hyprland.lua..."
 ln -sf "$SCRIPT_DIR/.config/hypr/hyprland.lua" "$HOME/.config/hypr/hyprland.lua" && \
 
+echo "==> Installing theme-apply.sh and generating the active theme..."
+mkdir -p "$HOME/.local/bin" && \
+ln -sf "$SCRIPT_DIR/scripts/theme-apply.sh" "$HOME/.local/bin/theme-apply.sh" && \
+if [ ! -f "$HOME/.config/hypr/active-theme.lua" ]; then
+    "$HOME/.local/bin/theme-apply.sh" dracula
+fi && \
+
 echo "==> Generating machine-local secrets (~/.zshrc.local)..." && \
 if [ ! -f "$HOME/.zshrc.local" ]; then
     touch "$HOME/.zshrc.local" && \
