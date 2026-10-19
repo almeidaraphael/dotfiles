@@ -22,10 +22,11 @@ hl.bind(mainMod .. " + TAB", hl.dsp.window.bring_to_top())
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("wayscriber --daemon-toggle"))
 
--- Volume control
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && quickshell ipc call osd handle volume-mute"))
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && quickshell ipc call osd handle volume-down"))
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && quickshell ipc call osd handle volume-up"))
+-- Volume control - locked so they work on the lock screen, volume steps
+-- repeat while held (mute doesn't: holding it would just flap the state)
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && quickshell ipc call osd handle volume-mute"), { locked = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && quickshell ipc call osd handle volume-down"), { locked = true, repeating = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && quickshell ipc call osd handle volume-up"), { locked = true, repeating = true })
 
 -- Brightness control (DDC/CI via ddcutil, persists to quickshell's config.json)
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/brightness.sh up"))
@@ -36,10 +37,10 @@ hl.bind(mainMod .. " + F2", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/brightne
 hl.bind(mainMod .. " + F3", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/brightness.sh up"))
 
 -- Media control
-hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"))
-hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"))
-hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"))
-hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"))
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
 
 -- Screenshot
 hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("hyprshot -m window -o $XDG_PICTURES_DIR"))
