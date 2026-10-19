@@ -5,3 +5,6 @@ docs/
 !.capy/AGENTS.md
 .ssh/config
 .superpowers/
+
+# Quickshell runtime state - defaults are in config.default.json
+.config/quickshell/config.json

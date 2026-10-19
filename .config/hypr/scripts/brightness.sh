@@ -55,17 +55,16 @@ write_persisted() {
         log "WARNING: jq not installed, not persisting brightness"
         return 0
     fi
-    if [ ! -f "$CONFIG_FILE" ]; then
-        log "WARNING: $CONFIG_FILE missing, not persisting brightness"
-        return 0
-    fi
+    # config.json is local, untracked state (defaults live in the tracked
+    # config.default.json); on a fresh machine it may not exist until
+    # Quickshell first saves, so start from an empty object. Quickshell fills
+    # every other key from the defaults file.
+    local current="{}"
+    [ -f "$CONFIG_FILE" ] && current="$(cat "$CONFIG_FILE")"
 
     local tmp
     tmp="$(mktemp)"
-    if jq --argjson b "$value" '.brightness = $b' "$CONFIG_FILE" > "$tmp"; then
-        # Copy over the existing file rather than `mv`-ing the temp file into
-        # place: config.json is a stow symlink into the dotfiles repo, and a
-        # rename would replace that symlink with a regular file.
+    if jq --argjson b "$value" '.brightness = $b' <<< "$current" > "$tmp"; then
         cp "$tmp" "$CONFIG_FILE"
         rm -f "$tmp"
     else
