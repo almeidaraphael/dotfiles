@@ -16,7 +16,16 @@ import "../../shared"
 Item {
         id: ovRoot
 
-        readonly property var _today: new Date()
+        // Refreshed by a timer — a one-shot `new Date()` froze at shell
+        // startup, so the highlighted day went stale after midnight.
+        property var _today: new Date()
+
+        Timer {
+            interval: 60000
+            running: true
+            repeat: true
+            onTriggered: ovRoot._today = new Date()
+        }
 
         // Drives Dashboard's per-tab panel height (root.currentTabBodyHeight)
         // — calendarCard's content is the only thing with a real natural
