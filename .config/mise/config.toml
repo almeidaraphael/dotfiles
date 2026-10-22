@@ -1,5 +1,5 @@
 [tools]
-node = "24.13.1"
+node = "24.22.1"
 "npm:@github/copilot" = "latest"
 "npm:markdownlint-cli" = "latest"
 python = "3.11.14"
