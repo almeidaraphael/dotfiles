@@ -228,3 +228,6 @@ alias ll="ls -lha"
 
 # Machine-local secrets (API keys, DB encryption keys) — never tracked in the repo.
 [[ -f "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
+
+# Node bundles its own CA roots; use the OpenSSL/system store instead so distrust (e.g. eMudhra, Oct 2026) applies.
+export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--use-openssl-ca"

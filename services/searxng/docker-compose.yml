@@ -6,6 +6,10 @@ services:
       - "8890:8080"
     volumes:
       - ./settings.yml:/etc/searxng/settings.yml:ro
+      # Host trust store: image still ships the compromised eMudhra roots (Oct 2026).
+      - /etc/ca-certificates/extracted:/etc/ssl/certs:ro
     environment:
       - SEARXNG_BASE_URL=http://127.0.0.1:8890/
+      - SSL_CERT_FILE=/etc/ssl/certs/tls-ca-bundle.pem
+      - SSL_CERT_DIR=/etc/ssl/certs
     restart: unless-stopped
