@@ -220,6 +220,18 @@ export DISABLE_NON_ESSENTIAL_MODEL_CALLS=1
 export DISABLE_TELEMETRY=1
 export DISABLE_MICROCOMPACT=1
 
+claude-local() {
+  env ANTHROPIC_BASE_URL=http://localhost:11434 \
+    ANTHROPIC_AUTH_TOKEN=ollama \
+    ANTHROPIC_API_KEY= \
+    ANTHROPIC_MODEL=qwythos-cc \
+    ANTHROPIC_DEFAULT_OPUS_MODEL=qwythos-cc \
+    ANTHROPIC_DEFAULT_SONNET_MODEL=qwythos-cc \
+    ANTHROPIC_DEFAULT_HAIKU_MODEL=qwythos-cc \
+    CLAUDE_CODE_ATTRIBUTION_HEADER=0 \
+    claude "$@"
+}
+
 alias ls="lsd"
 alias cat="bat --paging=never --style=plain"
 alias ll="ls -lha"
