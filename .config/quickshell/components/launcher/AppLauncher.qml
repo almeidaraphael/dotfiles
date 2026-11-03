@@ -12,7 +12,7 @@ import "desktopEntries.js" as DesktopEntries
 PanelWindow {
     id: root
 
-    focusable: true
+    WlrLayershell.keyboardFocus: _open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     screen: PanelManager.activeScreen
     anchors { bottom: true }
     implicitWidth: 560
