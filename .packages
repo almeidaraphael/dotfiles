@@ -1,6 +1,7 @@
 7zip
 alacritty
 amd-ucode
+android-tools
 archlinux-keyring
 autossh
 awww
@@ -30,6 +31,7 @@ git
 github-cli
 gnome-calculator
 gnome-disk-utility
+gnome-keyring
 gnome-tweaks
 godot
 gst-plugin-pipewire
@@ -56,6 +58,7 @@ loupe
 ly
 lsd
 lsp-plugins
+mangohud
 meson
 micro
 mise
@@ -78,18 +81,21 @@ pipewire-jack
 pipewire-libcamera
 pipewire-pulse
 playerctl
+python-pytorch-opt-rocm
 python-torchvision
 qbittorrent
 qt5-graphicaleffects
 quickshell
 rsync
 sbctl
+scrcpy
 seahorse
 spotify-launcher
 stow
 systemd
 systemd-libs
 systemd-sysvcompat
+tailscale
 thunar
 thunar-archive-plugin
 thunar-volman
