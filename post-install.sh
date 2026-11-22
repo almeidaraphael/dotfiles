@@ -67,6 +67,13 @@ if [ ! -f "$HOME/.config/hypr/active-theme.lua" ]; then
     "$HOME/.local/bin/theme-apply.sh" dracula
 fi && \
 
+echo "==> Preparing the local Klein art pipeline (models, GGUF node)..." && \
+if [ "${SKIP_COMFYUI_MODELS:-0}" = "1" ]; then
+    echo "   skipped (SKIP_COMFYUI_MODELS=1)"
+else
+    "$SCRIPT_DIR/scripts/comfyui-klein-setup.sh"
+fi && \
+
 echo "==> Generating machine-local secrets (~/.zshrc.local)..." && \
 if [ ! -f "$HOME/.zshrc.local" ]; then
     touch "$HOME/.zshrc.local" && \
