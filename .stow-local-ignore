@@ -6,3 +6,4 @@
 ^settings\.local\.json$
 ^btop\.log$
 ^settings\.yml$
+^CLAUDE\.md$
