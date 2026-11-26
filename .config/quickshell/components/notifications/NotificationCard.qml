@@ -110,7 +110,7 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: modelData === "settings"
-                        ? root._split.settingsAction.invoke()
+                        ? NotificationService.invokeAction(root.notification.id, root._split.settingsAction.identifier)
                         : root.dismissRequested()
                 }
             }

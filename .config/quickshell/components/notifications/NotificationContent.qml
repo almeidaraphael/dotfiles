@@ -245,7 +245,7 @@ ColumnLayout {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: btn.modelData.invoke()
+                    onClicked: NotificationService.invokeAction(root.notification.id, btn.modelData.identifier)
                 }
             }
         }

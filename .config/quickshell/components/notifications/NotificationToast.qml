@@ -115,7 +115,8 @@ PanelWindow {
                     progress: slot._autoDismiss ? countdown.value : -1
 
                     onActivated: {
-                        if (card._split.defaultAction) card._split.defaultAction.invoke()
+                        if (card._split.defaultAction)
+                            NotificationService.invokeAction(slot.modelData.id, card._split.defaultAction.identifier)
                         slot.dismiss()
                     }
                     onDismissRequested: slot.dismiss()

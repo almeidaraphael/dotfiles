@@ -36,6 +36,10 @@ QtObject {
         onNotification: function(notif) {
             notif.tracked = true
 
+            var actions = []
+            for (var i = 0; i < notif.actions.length; i++)
+                actions.push({ identifier: notif.actions[i].identifier, text: notif.actions[i].text })
+
             var entry = {
                 id:             notif.id,
                 appName:        notif.appName,
@@ -45,14 +49,13 @@ QtObject {
                 image:          notif.image,
                 urgency:        notif.urgency,
                 expireTimeout:  notif.expireTimeout,
-                actions:        notif.actions,
+                actions:        actions,
                 hasActionIcons: notif.hasActionIcons,
                 resident:       notif.resident,
                 transient:      notif.transient,
                 desktopEntry:   notif.desktopEntry,
                 timestamp:      new Date(),
-                seen:           false,
-                notif:          notif
+                seen:           false
             }
             var list = root.notifications.slice()
             list.unshift(entry)
@@ -61,8 +64,34 @@ QtObject {
             root.notificationAdded(entry)
 
             notif.closed.connect(function(reason) {
-                root.dismiss(notif.id)
+                root.dismiss(entry.id)
             })
+        }
+    }
+
+    // Entries stay in the toast Repeater model after the server destroys the
+    // Notification, so they carry plain data only; live objects are looked up
+    // here at the moment of use.
+    function _liveNotification(id) {
+        var live = _server.trackedNotifications.values
+        for (var i = 0; i < live.length; i++)
+            if (live[i].id === id) return live[i]
+        return null
+    }
+
+    function _untrack(id) {
+        var n = _liveNotification(id)
+        if (n) n.tracked = false
+    }
+
+    function invokeAction(id, identifier) {
+        var n = _liveNotification(id)
+        if (!n) return
+        for (var i = 0; i < n.actions.length; i++) {
+            if (n.actions[i].identifier === identifier) {
+                n.actions[i].invoke()
+                return
+            }
         }
     }
 
@@ -82,9 +111,11 @@ QtObject {
     }
 
     function dismiss(id) {
-        var entry = notifications.find(function(n) { return n.id === id })
+        var known = notifications.some(function(n) { return n.id === id })
         notifications = notifications.filter(function(n) { return n.id !== id })
-        if (entry && entry.notif) entry.notif.tracked = false
+        // Untracking re-emits closed, which re-enters here; only the call that
+        // still knows the entry may untrack, or the two recurse forever.
+        if (known) _untrack(id)
         notificationClosed(id)
     }
 
@@ -95,7 +126,7 @@ QtObject {
         var removed = notifications.filter(function(n) { return drop[n.id] })
         notifications = notifications.filter(function(n) { return !drop[n.id] })
         removed.forEach(function(n) {
-            if (n.notif) n.notif.tracked = false
+            _untrack(n.id)
             notificationClosed(n.id)
         })
     }
@@ -103,9 +134,7 @@ QtObject {
     function dismissAll() {
         var removed = notifications
         notifications = []
-        removed.forEach(function(n) {
-            if (n.notif) n.notif.tracked = false
-        })
+        removed.forEach(function(n) { _untrack(n.id) })
     }
 
     function markAllSeen() {

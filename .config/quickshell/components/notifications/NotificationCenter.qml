@@ -275,7 +275,7 @@ PanelWindow {
 
                                 onActivated: {
                                     if (card._split.defaultAction) {
-                                        card._split.defaultAction.invoke()
+                                        NotificationService.invokeAction(entry.modelData.notification.id, card._split.defaultAction.identifier)
                                         PanelManager.close()
                                     } else if (group._multi && !group._open) {
                                         root.toggleGroup(group.modelData.key)
